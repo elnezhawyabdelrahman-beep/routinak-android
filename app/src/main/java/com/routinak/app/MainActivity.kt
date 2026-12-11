@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -215,6 +216,7 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
     val scope = rememberCoroutineScope()
     var addDialog by remember { mutableStateOf(false) }
     var coachDialog by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<RoutineTask?>(null) }
     val date = remember {
         SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(Date())
     }
@@ -281,7 +283,8 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
                         task = task,
                         english = english,
                         onToggle = { scope.launch { repository.toggle(task) } },
-                        onDelete = { scope.launch { repository.delete(task) } }
+                        onDelete = { scope.launch { repository.delete(task) } },
+                        onEdit = { editingTask = task }
                     )
                 }
             }
@@ -300,6 +303,18 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
             }
             item { Spacer(Modifier.height(12.dp)) }
         }
+    }
+
+    editingTask?.let { task ->
+        EditTaskDialog(
+            task = task,
+            english = english,
+            onDismiss = { editingTask = null },
+            onSave = { title, details, category, priority ->
+                scope.launch { repository.update(task.copy(title = title.trim(), details = details.trim(), category = category, priority = priority)) }
+                editingTask = null
+            }
+        )
     }
 
     if (coachDialog) {
@@ -347,7 +362,7 @@ private fun SummaryCard(label: String, value: String, modifier: Modifier = Modif
 }
 
 @Composable
-private fun TaskCard(task: RoutineTask, english: Boolean, onToggle: () -> Unit, onDelete: () -> Unit) {
+private fun TaskCard(task: RoutineTask, english: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -362,6 +377,9 @@ private fun TaskCard(task: RoutineTask, english: Boolean, onToggle: () -> Unit, 
                 Text(task.title, fontWeight = FontWeight.SemiBold, color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                 if (task.details.isNotBlank()) Text(task.details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(task.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            IconButton(onClick = onEdit) {
+                Icon(Icons.Default.Edit, contentDescription = if (english) "Edit task" else "تعديل المهمة", tint = MaterialTheme.colorScheme.primary)
             }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Default.DeleteOutline, contentDescription = if (english) "Delete task" else "حذف المهمة", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -678,4 +696,37 @@ private fun OnboardingScreen(english: Boolean, onFinish: (List<String>) -> Unit)
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+@Composable
+private fun EditTaskDialog(
+    task: RoutineTask,
+    english: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, Int) -> Unit
+) {
+    var title by remember(task.id) { mutableStateOf(task.title) }
+    var details by remember(task.id) { mutableStateOf(task.details) }
+    var category by remember(task.id) { mutableStateOf(task.category) }
+    var priority by remember(task.id) { mutableIntStateOf(task.priority.coerceIn(0, 2)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (english) "Edit task" else "تعديل المهمة", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(if (english) "Task name" else "اسم المهمة") }, singleLine = true)
+                OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text(if (english) "Notes" else "التفاصيل") }, minLines = 2)
+                Text(if (english) "Category" else "التصنيف", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("عام", "دراسة", "عبادة", "صحة").forEach { item -> FilterChoice(item, category == item) { category = item } }
+                }
+                Text(if (english) "Priority" else "الأولوية", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("منخفضة", "متوسطة", "عالية").forEachIndexed { index, item -> FilterChoice(item, priority == index) { priority = index } }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = { onSave(title, details, category, priority) }, enabled = title.isNotBlank()) { Text(if (english) "Save changes" else "حفظ التعديلات") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (english) "Cancel" else "إلغاء") } }
+    )
 }

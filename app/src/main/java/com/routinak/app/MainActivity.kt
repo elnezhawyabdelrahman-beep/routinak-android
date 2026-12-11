@@ -1,8 +1,12 @@
 package com.routinak.app
 
 import android.os.Bundle
+import android.Manifest
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,6 +109,7 @@ private fun RoutinakApp(repository: RoutineRepository) {
     var darkMode by remember { mutableStateOf(isSystemInDarkTheme()) }
     var english by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val appScope = rememberCoroutineScope()
     val onboardingDone by produceState(initialValue = false, context) {
         context.routinakDataStore.data.collect { prefs ->
@@ -175,7 +180,9 @@ private fun RoutinakApp(repository: RoutineRepository) {
                             english = english,
                             onLanguage = { english = it },
                             onBack = { showSettings = false },
-                            onClearData = { scopeAction(repository) }
+                            onRequestNotifications = {
+                                if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
                         )
                         selectedTab == 2 -> HomeScreen(repository, english)
                         selectedTab == 3 -> TimerScreen(english)
@@ -507,7 +514,7 @@ private fun SettingsScreen(
     english: Boolean,
     onLanguage: (Boolean) -> Unit,
     onBack: () -> Unit,
-    onClearData: () -> Unit
+    onRequestNotifications: () -> Unit
 ) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -521,6 +528,15 @@ private fun SettingsScreen(
         }
         item {
             SettingRow(if (english) "English language" else "اللغة الإنجليزية", if (english) "Switch app labels to English" else "تغيير لغة الواجهة إلى الإنجليزية", english, onLanguage)
+        }
+        item {
+            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (english) "Notifications" else "الإشعارات", fontWeight = FontWeight.Bold)
+                    Text(if (english) "Allow reminders from your routines." else "اسمح للتطبيق بإرسال تذكيرات المهام التي تحددها.")
+                    Button(onClick = onRequestNotifications) { Text(if (english) "Enable notifications" else "تفعيل الإشعارات") }
+                }
+            }
         }
         item {
             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {

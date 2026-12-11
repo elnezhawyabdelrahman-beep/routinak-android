@@ -3,6 +3,8 @@ package com.routinak.app
 import android.os.Bundle
 import android.Manifest
 import android.os.Build
+import android.content.Intent
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -628,6 +630,10 @@ private fun CoachDialog(
     onExecute: (LocalCommand) -> Unit
 ) {
     var commandText by remember { mutableStateOf("") }
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) commandText = spoken
+    }
     val command = remember(commandText) { LocalCommandParser.parse(commandText) }
     val target = when (command) {
         is LocalCommand.Delete -> tasks.firstOrNull { it.title.contains(command.title, ignoreCase = true) }
@@ -656,6 +662,14 @@ private fun CoachDialog(
                     label = { Text(if (english) "Write your command" else "اكتب أمرك هنا") },
                     minLines = 2
                 )
+                OutlinedButton(onClick = {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (english) "en-US" else "ar-EG")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, if (english) "Speak your task command" else "اتكلم مع روتينك")
+                    }
+                    runCatching { speechLauncher.launch(intent) }
+                }) { Text(if (english) "🎙 Speak" else "🎙 اتكلم") }
                 Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(if (english) "Action preview" else "المساعد فهم إيه؟", fontWeight = FontWeight.Bold)

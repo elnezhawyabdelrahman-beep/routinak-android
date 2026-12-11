@@ -28,10 +28,10 @@ class RoutineRepository(private val dao: RoutineTaskDao) {
     val tasks: Flow<List<RoutineTask>> = dao.observeAll()
     val openTasks: Flow<List<RoutineTask>> = dao.observeOpen()
 
-    suspend fun add(title: String, details: String = "", category: String = "عام", priority: Int = 2) {
+    suspend fun add(title: String, details: String = "", category: String = "عام", priority: Int = 2, parentId: Long? = null) {
         val cleanTitle = title.trim()
         if (cleanTitle.isNotEmpty()) {
-            dao.insert(RoutineTask(title = cleanTitle, details = details.trim(), category = category, priority = priority))
+            dao.insert(RoutineTask(title = cleanTitle, details = details.trim(), category = category, priority = priority, parentId = parentId))
         }
     }
 

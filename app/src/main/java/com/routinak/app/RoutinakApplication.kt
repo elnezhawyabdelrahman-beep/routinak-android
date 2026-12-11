@@ -11,6 +11,10 @@ class RoutinakApplication : Application() {
         createReminderChannel(this)
     }
     val routineRepository: RoutineRepository by lazy {
-        RoutineRepository(RoutinakDatabase.get(this).routineTaskDao())
+        RoutineRepository(
+            RoutinakDatabase.get(this).routineTaskDao(),
+            RoutinakDatabase.get(this).habitDao(),
+            RoutinakDatabase.get(this).prayerLogDao()
+        )
     }
 }

@@ -73,6 +73,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.routinak.app.data.RoutineRepository
 import com.routinak.app.data.RoutineTask
+import com.routinak.app.data.Habit
+import com.routinak.app.data.PrayerLog
 import com.routinak.app.data.routinakDataStore
 import com.routinak.app.data.PreferenceKeys
 import com.routinak.app.assistant.LocalCommand
@@ -186,18 +188,8 @@ private fun RoutinakApp(repository: RoutineRepository) {
                         )
                         selectedTab == 2 -> HomeScreen(repository, english)
                         selectedTab == 3 -> TimerScreen(english)
-                        selectedTab == 0 -> FeatureScreen(
-                            title = if (english) "Worship" else "عبادة",
-                            subtitle = if (english) "Build a steady connection with your worship." else "مساحة تجمع عبادتك وتساعدك تحافظ على وردك.",
-                            items = if (english) listOf("Prayer log", "Qibla direction", "Quran reading", "Daily adhkar", "Tasbih") else listOf("سجل الصلاة", "اتجاه القبلة", "قراءة القرآن", "الأذكار اليومية", "التسبيح"),
-                            note = if (english) "Prayer times and Qibla need location permission and a verified calculation source. These tools will be connected in the next implementation stage." else "مواقيت الصلاة والقبلة تحتاج إذن الموقع ومصدر حساب موثوق. سيتم ربطها في مرحلة استكمال هذا القسم."
-                        )
-                        selectedTab == 1 -> FeatureScreen(
-                            title = if (english) "Growth & Fitness" else "تطوير ولياقة",
-                            subtitle = if (english) "Small consistent steps make a difference." else "خطوات صغيرة مستمرة تصنع فرقًا كبيرًا.",
-                            items = if (english) listOf("Habits", "Mood & energy journal", "Hydration", "Personal expenses", "Workout planner", "Learning notes") else listOf("العادات", "متابعة المزاج والطاقة", "شرب المياه", "المصروفات الشخصية", "خطة التمرين", "ملاحظات التعلم"),
-                            note = if (english) "These trackers are organizational tools, not medical advice." else "أدوات المتابعة هنا للتنظيم الشخصي وليست تشخيصًا أو نصيحة طبية."
-                        )
+                        selectedTab == 0 -> WorshipScreen(repository, english)
+                        selectedTab == 1 -> GrowthScreen(repository, english)
                         else -> FeatureScreen(
                             title = if (english) "Self-check quizzes" else "اختبارات وتقييم ذاتي",
                             subtitle = if (english) "Reflect on your habits and priorities." else "أسئلة تساعدك تراجع عاداتك وأولوياتك.",
@@ -747,6 +739,122 @@ private fun EditTaskDialog(
             }
         },
         confirmButton = { Button(onClick = { onSave(title, details, category, priority) }, enabled = title.isNotBlank()) { Text(if (english) "Save changes" else "حفظ التعديلات") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (english) "Cancel" else "إلغاء") } }
+    )
+}
+
+@Composable
+private fun WorshipScreen(repository: RoutineRepository, english: Boolean) {
+    val dateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val prayers = if (english) listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha") else listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء")
+    val entries by produceState(initialValue = emptyList<PrayerLog>(), repository, dateKey) {
+        repository.prayerLog(dateKey).collect { value = it }
+    }
+    val scope = rememberCoroutineScope()
+    val completed = entries.count { it.completed }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (english) "Worship" else "عبادة", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(if (english) "Daily prayer check-in" else "متابعة الصلوات اليومية", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (english) "$completed of 5 prayers recorded" else "سجلت $completed من 5 صلوات", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        items(prayers) { prayer ->
+            val checked = entries.firstOrNull { it.prayerName == prayer }?.completed == true
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(prayer, fontWeight = FontWeight.SemiBold)
+                        Text(if (checked) if (english) "Recorded" else "تم التسجيل" else if (english) "Not recorded yet" else "لم تُسجل بعد", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = checked, onCheckedChange = { value ->
+                        scope.launch { repository.savePrayer(PrayerLog(prayerName = prayer, dateKey = dateKey, completed = value)) }
+                    })
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(if (english) "More worship tools" else "باقي أدوات العبادة", fontWeight = FontWeight.Bold)
+                    Text(if (english) "Prayer times, Qibla, Quran, adhkar and tasbih need verified sources and will be connected as dedicated features." else "مواقيت الصلاة والقبلة والقرآن والأذكار والتسبيح تحتاج مصادر موثوقة، وسيتم ربطها كميزات مستقلة.")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GrowthScreen(repository: RoutineRepository, english: Boolean) {
+    val habits by produceState(initialValue = emptyList<Habit>(), repository) {
+        repository.habits.collect { value = it }
+    }
+    val scope = rememberCoroutineScope()
+    var showAdd by remember { mutableStateOf(false) }
+    val today = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (english) "Growth & Fitness" else "تطوير ولياقة", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(if (english) "Build habits that support your everyday life." else "ابنِ عادات صغيرة تساعدك تطور يومك باستمرار.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (english) "My habits" else "عاداتي", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                FilledTonalButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text(if (english) "Add habit" else "أضف عادة") }
+            }
+        }
+        if (habits.isEmpty()) {
+            item {
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (english) "No habits yet" else "لسه مفيش عادات", fontWeight = FontWeight.Bold)
+                        Text(if (english) "Create the habits you want to track." else "أضف العادات اللي حابب تتابع التزامك بيها.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button(onClick = { showAdd = true }) { Text(if (english) "Create a habit" else "أضف عادة") }
+                    }
+                }
+            }
+        } else {
+            items(habits, key = { it.id }) { habit ->
+                val doneToday = habit.lastCompletedAt?.let { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(it)) == today } ?: false
+                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(habit.title, fontWeight = FontWeight.SemiBold)
+                            Text(if (doneToday) if (english) "Completed today" else "اكتملت النهارده" else if (english) "Daily habit" else "عادة يومية", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (!doneToday) TextButton(onClick = { scope.launch { repository.completeHabit(habit) } }) { Text(if (english) "Done" else "تم") }
+                        IconButton(onClick = { scope.launch { repository.deleteHabit(habit) } }) { Icon(Icons.Default.DeleteOutline, contentDescription = if (english) "Delete habit" else "حذف العادة") }
+                    }
+                }
+            }
+        }
+        item {
+            Text(if (english) "Mood, hydration, expenses and workout planning are separate trackers to be added next. This section is for personal organization, not medical diagnosis." else "متابعة المزاج والمياه والمصروفات وخطة التمرين هتتضاف كأدوات مستقلة. القسم للتنظيم الشخصي وليس للتشخيص الطبي.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
+        }
+    }
+    if (showAdd) {
+        AddHabitDialog(english = english, onDismiss = { showAdd = false }, onSave = { title ->
+            scope.launch { repository.addHabit(title) }
+            showAdd = false
+        })
+    }
+}
+
+@Composable
+private fun AddHabitDialog(english: Boolean, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (english) "New habit" else "عادة جديدة") },
+        text = { OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(if (english) "Habit name" else "اسم العادة") }, singleLine = true) },
+        confirmButton = { Button(onClick = { onSave(title) }, enabled = title.isNotBlank()) { Text(if (english) "Save" else "حفظ") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(if (english) "Cancel" else "إلغاء") } }
     )
 }

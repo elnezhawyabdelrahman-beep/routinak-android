@@ -224,6 +224,7 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
     var addDialog by remember { mutableStateOf(false) }
     var coachDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<RoutineTask?>(null) }
+    var addParentId by remember { mutableStateOf<Long?>(null) }
     val date = remember {
         SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(Date())
     }
@@ -258,7 +259,7 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(if (english) "Today's routine" else "روتينك اليوم", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    FilledTonalButton(onClick = { addDialog = true }) {
+                    FilledTonalButton(onClick = { addParentId = null; addDialog = true }) {
                         Icon(Icons.Default.Add, contentDescription = null)
                         Spacer(Modifier.width(5.dp))
                         Text(if (english) "Add task" else "أضف مهمة")
@@ -291,7 +292,8 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
                         english = english,
                         onToggle = { scope.launch { repository.toggle(task) } },
                         onDelete = { scope.launch { repository.delete(task) } },
-                        onEdit = { editingTask = task }
+                        onEdit = { editingTask = task },
+                        onAddSubtask = { addParentId = task.id; addDialog = true }
                     )
                 }
             }
@@ -351,7 +353,8 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
             english = english,
             onDismiss = { addDialog = false },
             onSave = { title, details, category, priority ->
-                scope.launch { repository.add(title, details, category, priority) }
+                scope.launch { repository.add(title, details, category, priority, addParentId) }
+                addParentId = null
                 addDialog = false
             }
         )
@@ -369,14 +372,14 @@ private fun SummaryCard(label: String, value: String, modifier: Modifier = Modif
 }
 
 @Composable
-private fun TaskCard(task: RoutineTask, english: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
+private fun TaskCard(task: RoutineTask, english: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, onEdit: () -> Unit, onAddSubtask: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = if (task.parentId != null) 26.dp else 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(checked = task.completed, onCheckedChange = { onToggle() })
@@ -385,6 +388,7 @@ private fun TaskCard(task: RoutineTask, english: Boolean, onToggle: () -> Unit, 
                 if (task.details.isNotBlank()) Text(task.details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(task.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
+            IconButton(onClick = onAddSubtask) { Icon(Icons.Default.Add, contentDescription = if (english) "Add subtask" else "إضافة مهمة فرعية", tint = MaterialTheme.colorScheme.primary) }
             IconButton(onClick = onEdit) {
                 Icon(Icons.Default.Edit, contentDescription = if (english) "Edit task" else "تعديل المهمة", tint = MaterialTheme.colorScheme.primary)
             }

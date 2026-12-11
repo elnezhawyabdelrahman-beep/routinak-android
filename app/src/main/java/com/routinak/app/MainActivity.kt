@@ -28,7 +28,7 @@ private enum class Tab(val label: String, val icon: String) {
     WORSHIP("عبادة", "☾"), GROWTH("تطوير ولياقة", "✦"), HOME("روتيني", "⌂"),
     TIMER("تايمر", "◷"), QUIZ("اختبار", "✓")
 }
-private data class Task(val id: Long, val title: String, val note: String = "",
+data class Task(val id: Long, val title: String, val note: String = "",
                         val category: String = "عام", val deadline: String = "",
                         val priority: String = "متوسطة", val done: Boolean = false)
 

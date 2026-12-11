@@ -51,11 +51,11 @@ class RoutineRepository(
 
     fun prayerLog(dateKey: String): Flow<List<PrayerLog>> = prayerDao.observeForDate(dateKey)
 
-    suspend fun add(title: String, details: String = "", category: String = "عام", priority: Int = 2, parentId: Long? = null) {
+    suspend fun add(title: String, details: String = "", category: String = "عام", priority: Int = 2, parentId: Long? = null, dueAt: Long? = null, repeatRule: String = "none"): Long? {
         val cleanTitle = title.trim()
-        if (cleanTitle.isNotEmpty()) {
-            dao.insert(RoutineTask(title = cleanTitle, details = details.trim(), category = category, priority = priority, parentId = parentId))
-        }
+        return if (cleanTitle.isNotEmpty()) {
+            dao.insert(RoutineTask(title = cleanTitle, details = details.trim(), category = category, priority = priority, parentId = parentId, dueAt = dueAt, repeatRule = repeatRule))
+        } else null
     }
 
     suspend fun toggle(task: RoutineTask) = dao.setCompleted(task.id, !task.completed)

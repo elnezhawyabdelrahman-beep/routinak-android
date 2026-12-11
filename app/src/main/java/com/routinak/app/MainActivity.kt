@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { App() } }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun App() {
     val context = LocalContext.current
     var tasks by remember { mutableStateOf(Store.tasks(context)) }
@@ -119,7 +121,7 @@ class MainActivity : ComponentActivity() {
             Text("إنجازك اليوم", fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
                 Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(progress = { percent / 100f }, strokeWidth = 7.dp, modifier = Modifier.fillMaxSize())
+                    CircularProgressIndicator(progress = percent / 100f, strokeWidth = 7.dp, modifier = Modifier.fillMaxSize())
                     Text("$percent%", fontWeight = FontWeight.Bold)
                 }
                 Column { Text(done.toString() + " من " + tasks.size + " مهام مكتملة")

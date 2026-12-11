@@ -106,9 +106,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun RoutinakApp(repository: RoutineRepository) {
+    val systemDark = isSystemInDarkTheme()
     var selectedTab by remember { mutableIntStateOf(2) }
     var showSettings by remember { mutableStateOf(false) }
-    var darkMode by remember { mutableStateOf(isSystemInDarkTheme()) }
+    var darkMode by remember { mutableStateOf(systemDark) }
     var english by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }

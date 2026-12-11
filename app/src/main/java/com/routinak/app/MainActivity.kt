@@ -43,6 +43,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
@@ -66,9 +68,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.routinak.app.data.RoutineRepository
 import com.routinak.app.data.RoutineTask
+import com.routinak.app.data.routinakDataStore
+import com.routinak.app.data.PreferenceKeys
 import com.routinak.app.assistant.LocalCommand
 import com.routinak.app.assistant.LocalCommandParser
 import kotlinx.coroutines.delay
+import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -97,6 +102,13 @@ private fun RoutinakApp(repository: RoutineRepository) {
     var showSettings by remember { mutableStateOf(false) }
     var darkMode by remember { mutableStateOf(isSystemInDarkTheme()) }
     var english by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val appScope = rememberCoroutineScope()
+    val onboardingDone by produceState(initialValue = false, context) {
+        context.routinakDataStore.data.collect { prefs ->
+            value = prefs[PreferenceKeys.ONBOARDING_DONE] ?: false
+        }
+    }
 
     val colors = if (darkMode) darkColorScheme(
         primary = Color(0xFF91B8A8),
@@ -113,7 +125,16 @@ private fun RoutinakApp(repository: RoutineRepository) {
     )
 
     MaterialTheme(colorScheme = colors) {
-        CompositionLocalProvider(LocalLayoutDirection provides if (english) LayoutDirection.Ltr else LayoutDirection.Rtl) {
+        if (!onboardingDone) {
+            OnboardingScreen(english = english) { answers ->
+                appScope.launch {
+                    context.routinakDataStore.edit { prefs ->
+                        prefs[PreferenceKeys.ONBOARDING_DONE] = true
+                        prefs[PreferenceKeys.ONBOARDING_ANSWERS] = answers.joinToString("|")
+                    }
+                }
+            }
+        } else CompositionLocalProvider(LocalLayoutDirection provides if (english) LayoutDirection.Ltr else LayoutDirection.Rtl) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
@@ -576,4 +597,84 @@ private fun CoachDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(if (english) "Cancel" else "إلغاء") } }
     )
+}
+
+@Composable
+private fun OnboardingScreen(english: Boolean, onFinish: (List<String>) -> Unit) {
+    val selections = remember { mutableStateListOf(0, 0, 0, 0, 0) }
+    var page by remember { mutableIntStateOf(0) }
+    val questions = if (english) listOf(
+        "What would you most like to improve?",
+        "What does your usual week look like?",
+        "How much flexible time do you usually have?",
+        "Which area matters most right now?",
+        "How often should reminders appear?"
+    ) else listOf(
+        "إيه أهم حاجة حابب تحسنها؟",
+        "شكل أسبوعك غالبًا عامل إزاي؟",
+        "قد إيه عندك وقت مرن في اليوم؟",
+        "إيه المجال الأهم بالنسبة لك حاليًا؟",
+        "تحب التذكيرات تكون عاملة إزاي؟"
+    )
+    val options = if (english) listOf(
+        listOf("Organize my day", "Study", "Worship", "Fitness"),
+        listOf("School", "University", "Work", "Flexible"),
+        listOf("Less than 1 hour", "1–2 hours", "3+ hours", "It varies"),
+        listOf("Worship", "Learning", "Health", "Personal goals"),
+        listOf("Minimal", "Balanced", "Frequent", "I'll decide later")
+    ) else listOf(
+        listOf("تنظيم يومي", "الدراسة", "العبادة", "اللياقة"),
+        listOf("مدرسة", "جامعة", "عمل", "جدولي متغير"),
+        listOf("أقل من ساعة", "ساعة إلى ساعتين", "3 ساعات أو أكثر", "حسب اليوم"),
+        listOf("العبادة", "التعلم", "الصحة", "أهدافي الشخصية"),
+        listOf("قليلة", "متوازنة", "متكررة", "أحدد لاحقًا")
+    )
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Text("ROUTINAK", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+        Text(if (english) "Let's shape your routine" else "خلّينا نجهز روتين يناسب يومك", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(if (english) "A few quick questions. You can change your choices later." else "5 أسئلة بسيطة تساعدنا نقترح تنظيم مناسب. تقدر تغيّر اختياراتك بعدين.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (english) "Question ${page + 1} of 5" else "السؤال ${page + 1} من 5", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        Card(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(26.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(questions[page], style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                options[page].forEachIndexed { index, option ->
+                    Card(
+                        onClick = { selections[page] = index },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (selections[page] == index) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (selections[page] == index) "●" else "○", color = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(12.dp))
+                            Text(option, fontWeight = if (selections[page] == index) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            if (page > 0) OutlinedButton(onClick = { page -= 1 }) { Text(if (english) "Back" else "رجوع") } else Spacer(Modifier.width(1.dp))
+            Button(onClick = {
+                if (page < 4) page += 1 else onFinish(questions.indices.map { options[it][selections[it]] })
+            }) {
+                Text(if (page < 4) if (english) "Next" else "التالي" else if (english) "Create my plan" else "اعرض اقتراحي")
+            }
+        }
+        Text(
+            if (english) "Your answers create a suggestion only. No tasks are added until you choose them." else "إجاباتك هتكوّن اقتراحًا فقط؛ مش هنضيف أي مهام إلا لما توافق وتختار بنفسك.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }

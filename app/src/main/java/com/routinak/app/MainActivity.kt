@@ -86,6 +86,9 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 private data class MainTab(val title: String, val icon: String)
 private val tabs = listOf(
@@ -226,6 +229,7 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
         repository.tasks.collect { value = it }
     }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var addDialog by remember { mutableStateOf(false) }
     var coachDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<RoutineTask?>(null) }
@@ -357,8 +361,16 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
         AddTaskDialog(
             english = english,
             onDismiss = { addDialog = false },
-            onSave = { title, details, category, priority ->
-                scope.launch { repository.add(title, details, category, priority, addParentId) }
+            onSave = { title, details, category, priority, dueAt, repeatRule ->
+                scope.launch {
+                    val taskId = repository.add(title, details, category, priority, addParentId, dueAt, repeatRule)
+                    if (taskId != null && dueAt != null) {
+                        val delayMinutes = ((dueAt - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)
+                        com.routinak.app.notifications.ReminderScheduler.schedule(
+                            context, taskId.toString(), title, "حان وقت مهمتك: $title", delayMinutes
+                        )
+                    }
+                }
                 addParentId = null
                 addDialog = false
             }
@@ -408,12 +420,22 @@ private fun TaskCard(task: RoutineTask, english: Boolean, onToggle: () -> Unit, 
 private fun AddTaskDialog(
     english: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Int) -> Unit
+    onSave: (String, String, String, Int, Long?, String) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("عام") }
     var priority by remember { mutableIntStateOf(2) }
+    var dateText by remember { mutableStateOf("") }
+    var timeText by remember { mutableStateOf("09:00") }
+    var repeatRule by remember { mutableStateOf("none") }
+    val dueAt = remember(dateText, timeText) {
+        runCatching {
+            if (dateText.isBlank()) null
+            else LocalDate.parse(dateText.trim()).atTime(LocalTime.parse(timeText.trim()))
+                .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        }.getOrNull()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (english) "New task" else "مهمة جديدة", fontWeight = FontWeight.Bold) },
@@ -433,9 +455,18 @@ private fun AddTaskDialog(
                         FilterChoice(item, priority == index) { priority = index }
                     }
                 }
+                Text(if (english) "Date (optional, YYYY-MM-DD)" else "موعد المهمة (اختياري: سنة-شهر-يوم)", fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(value = dateText, onValueChange = { dateText = it }, label = { Text("2026-12-31") }, singleLine = true)
+                OutlinedTextField(value = timeText, onValueChange = { timeText = it }, label = { Text(if (english) "Time (HH:MM)" else "الوقت (ساعة:دقيقة)") }, singleLine = true)
+                Text(if (english) "Repeat" else "التكرار", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("none" to if (english) "Never" else "بدون", "daily" to if (english) "Daily" else "يومي", "weekly" to if (english) "Weekly" else "أسبوعي").forEach { (key, label) ->
+                        FilterChoice(label, repeatRule == key) { repeatRule = key }
+                    }
+                }
             }
         },
-        confirmButton = { Button(onClick = { onSave(title, details, category, priority) }, enabled = title.isNotBlank()) { Text(if (english) "Save" else "حفظ") } },
+        confirmButton = { Button(onClick = { onSave(title, details, category, priority, dueAt, repeatRule) }, enabled = title.isNotBlank() && (dateText.isBlank() || dueAt != null)) { Text(if (english) "Save" else "حفظ") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(if (english) "Cancel" else "إلغاء") } }
     )
 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,6 +93,7 @@ import java.util.Locale
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.TextStyle
 
 private data class MainTab(val title: String, val icon: String)
 private val tabs = listOf(
@@ -233,6 +235,7 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var selectedDay by remember { mutableStateOf(LocalDate.now()) }
     var addDialog by remember { mutableStateOf(false) }
     var coachDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<RoutineTask?>(null) }
@@ -258,6 +261,24 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
                         Text(if (english) "Welcome back" else "أهلاً بيك 👋", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(if (english) "Make today count, one step at a time." else "خلي يومك له هدف، وابدأ بخطوة واحدة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(if (english) SimpleDateFormat("EEEE, d MMMM", Locale.ENGLISH).format(Date()) else date, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            item {
+                val week = remember { (0L..6L).map { LocalDate.now().plusDays(it) } }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    items(week) { day ->
+                        val active = day == selectedDay
+                        Card(
+                            onClick = { selectedDay = day },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+                        ) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale("ar")), style = MaterialTheme.typography.labelSmall)
+                                Text(day.dayOfMonth.toString(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
                     }
                 }
             }

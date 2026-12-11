@@ -336,7 +336,7 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
                     com.routinak.app.notifications.ReminderScheduler.cancel(context, task.id.toString())
                     if (dueAt != null) {
                         val delayMinutes = ((dueAt - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)
-                        com.routinak.app.notifications.ReminderScheduler.schedule(context, task.id.toString(), title, "حان وقت مهمتك: $title", delayMinutes)
+                        com.routinak.app.notifications.ReminderScheduler.schedule(context, task.id.toString(), title, "حان وقت مهمتك: $title", delayMinutes, repeatRule)
                     }
                 }
                 editingTask = null
@@ -376,7 +376,7 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
                     if (taskId != null && dueAt != null) {
                         val delayMinutes = ((dueAt - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)
                         com.routinak.app.notifications.ReminderScheduler.schedule(
-                            context, taskId.toString(), title, "حان وقت مهمتك: $title", delayMinutes
+                            context, taskId.toString(), title, "حان وقت مهمتك: $title", delayMinutes, repeatRule
                         )
                     }
                 }

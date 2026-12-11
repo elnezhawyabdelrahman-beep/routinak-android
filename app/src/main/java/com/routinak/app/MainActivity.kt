@@ -36,6 +36,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -265,6 +266,19 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
                     SummaryCard(if (english) "To do" else "متبقي", open.toString(), Modifier.weight(1f))
                     SummaryCard(if (english) "Completed" else "مكتمل", completed.toString(), Modifier.weight(1f))
                     SummaryCard(if (english) "Total" else "الإجمالي", tasks.size.toString(), Modifier.weight(1f))
+                }
+            }
+            item {
+                val progress = if (tasks.isEmpty()) 0f else completed.toFloat() / tasks.size.toFloat()
+                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(76.dp), strokeWidth = 8.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(if (english) "Daily progress" else "إنجازك اليوم", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            Text(if (english) "${(progress * 100).toInt()}% completed" else "أنجزت ${(progress * 100).toInt()}٪ من مهامك", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            Text(if (english) "Every completed step counts." else "كل خطوة بتنجزها بتفرق.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
             item {

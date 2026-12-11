@@ -301,8 +301,8 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
                     TaskCard(
                         task = task,
                         english = english,
-                        onToggle = { scope.launch { repository.toggle(task) } },
-                        onDelete = { scope.launch { repository.delete(task) } },
+                        onToggle = { scope.launch { repository.toggle(task); if (!task.completed) com.routinak.app.notifications.ReminderScheduler.cancel(context, task.id.toString()) } },
+                        onDelete = { scope.launch { repository.delete(task); com.routinak.app.notifications.ReminderScheduler.cancel(context, task.id.toString()) } },
                         onEdit = { editingTask = task },
                         onAddSubtask = { addParentId = task.id; addDialog = true }
                     )

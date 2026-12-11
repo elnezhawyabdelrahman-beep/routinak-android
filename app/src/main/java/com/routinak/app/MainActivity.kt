@@ -118,6 +118,12 @@ private fun RoutinakApp(repository: RoutineRepository) {
             value = prefs[PreferenceKeys.ONBOARDING_DONE] ?: false
         }
     }
+    LaunchedEffect(context) {
+        context.routinakDataStore.data.collect { prefs ->
+            darkMode = prefs[PreferenceKeys.DARK_MODE] ?: darkMode
+            english = prefs[PreferenceKeys.ENGLISH_LANGUAGE] ?: english
+        }
+    }
 
     val colors = if (darkMode) darkColorScheme(
         primary = Color(0xFF91B8A8),
@@ -178,9 +184,15 @@ private fun RoutinakApp(repository: RoutineRepository) {
                     when {
                         showSettings -> SettingsScreen(
                             darkMode = darkMode,
-                            onDarkMode = { darkMode = it },
+                            onDarkMode = {
+                                darkMode = it
+                                appScope.launch { context.routinakDataStore.edit { prefs -> prefs[PreferenceKeys.DARK_MODE] = it } }
+                            },
                             english = english,
-                            onLanguage = { english = it },
+                            onLanguage = {
+                                english = it
+                                appScope.launch { context.routinakDataStore.edit { prefs -> prefs[PreferenceKeys.ENGLISH_LANGUAGE] = it } }
+                            },
                             onBack = { showSettings = false },
                             onRequestNotifications = {
                                 if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)

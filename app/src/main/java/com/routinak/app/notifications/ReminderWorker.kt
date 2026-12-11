@@ -13,6 +13,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.Data
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.WorkManager
 import androidx.work.ExistingWorkPolicy
 import java.util.concurrent.TimeUnit
@@ -62,20 +64,35 @@ fun createReminderChannel(context: Context) {
 }
 
 object ReminderScheduler {
-    fun schedule(context: Context, uniqueId: String, title: String, message: String, delayMinutes: Long) {
+    fun schedule(context: Context, uniqueId: String, title: String, message: String, delayMinutes: Long, repeatRule: String = "none") {
         val data = Data.Builder()
             .putString(ReminderWorker.KEY_TITLE, title)
             .putString(ReminderWorker.KEY_MESSAGE, message)
             .build()
-        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
-            .setInitialDelay(delayMinutes.coerceAtLeast(1), TimeUnit.MINUTES)
-            .setInputData(data)
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            "routinak_reminder_$uniqueId",
-            ExistingWorkPolicy.REPLACE,
-            request
-        )
+        val manager = WorkManager.getInstance(context)
+        val safeDelay = delayMinutes.coerceAtLeast(1)
+        if (repeatRule == "daily" || repeatRule == "weekly") {
+            val intervalDays = if (repeatRule == "weekly") 7L else 1L
+            val request = PeriodicWorkRequestBuilder<ReminderWorker>(intervalDays, TimeUnit.DAYS)
+                .setInitialDelay(safeDelay, TimeUnit.MINUTES)
+                .setInputData(data)
+                .build()
+            manager.enqueueUniquePeriodicWork(
+                "routinak_reminder_$uniqueId",
+                ExistingPeriodicWorkPolicy.REPLACE,
+                request
+            )
+        } else {
+            val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+                .setInitialDelay(safeDelay, TimeUnit.MINUTES)
+                .setInputData(data)
+                .build()
+            manager.enqueueUniqueWork(
+                "routinak_reminder_$uniqueId",
+                ExistingWorkPolicy.REPLACE,
+                request
+            )
+        }
     }
 
     fun cancel(context: Context, uniqueId: String) {

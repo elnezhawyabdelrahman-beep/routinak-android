@@ -3,34 +3,76 @@ package com.routinak.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.routinak.app.data.RoutineRepository
+import com.routinak.app.data.RoutineTask
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-private data class MainTab(val title: String, val symbol: String)
-
-private val mainTabs = listOf(
+private data class MainTab(val title: String, val icon: String)
+private val tabs = listOf(
     MainTab("عبادة", "☾"),
     MainTab("تطوير ولياقة", "✦"),
     MainTab("روتيني", "⌂"),
@@ -41,94 +83,408 @@ private val mainTabs = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme {
-                RoutinakApp()
+        val repository = (application as RoutinakApplication).routineRepository
+        setContent { RoutinakApp(repository) }
+    }
+}
+
+@Composable
+private fun RoutinakApp(repository: RoutineRepository) {
+    var selectedTab by remember { mutableIntStateOf(2) }
+    var showSettings by remember { mutableStateOf(false) }
+    var darkMode by remember { mutableStateOf(isSystemInDarkTheme()) }
+    var english by remember { mutableStateOf(false) }
+
+    val colors = if (darkMode) darkColorScheme(
+        primary = Color(0xFF91B8A8),
+        secondary = Color(0xFFB9A58A),
+        background = Color(0xFF101815),
+        surface = Color(0xFF19231F),
+        surfaceVariant = Color(0xFF26342E)
+    ) else lightColorScheme(
+        primary = Color(0xFF426D5D),
+        secondary = Color(0xFF9A7952),
+        background = Color(0xFFF5F7F4),
+        surface = Color(0xFFFFFFFF),
+        surfaceVariant = Color(0xFFE9F0EB)
+    )
+
+    MaterialTheme(colorScheme = colors) {
+        CompositionLocalProvider(LocalLayoutDirection provides if (english) LayoutDirection.Ltr else LayoutDirection.Rtl) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                bottomBar = {
+                    if (!showSettings) {
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                            tabs.forEachIndexed { index, tab ->
+                                NavigationBarItem(
+                                    selected = selectedTab == index,
+                                    onClick = { selectedTab = index },
+                                    icon = { Text(tab.icon, fontSize = 19.sp) },
+                                    label = { Text(if (english) listOf("Worship", "Growth", "Routine", "Timer", "Quiz")[index] else tab.title, maxLines = 1) }
+                                )
+                            }
+                        }
+                    }
+                }
+            ) { padding ->
+                Column(Modifier.fillMaxSize().padding(padding)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(if (english) "ROUTINAK" else "روتينك", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text(if (english) "Plan your day with intention" else "نظّم يومك وخلّي لكل حاجة وقتها", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { showSettings = !showSettings }) {
+                            Icon(Icons.Default.Settings, contentDescription = if (english) "Settings" else "الإعدادات")
+                        }
+                    }
+                    when {
+                        showSettings -> SettingsScreen(
+                            darkMode = darkMode,
+                            onDarkMode = { darkMode = it },
+                            english = english,
+                            onLanguage = { english = it },
+                            onBack = { showSettings = false },
+                            onClearData = { scopeAction(repository) }
+                        )
+                        selectedTab == 2 -> HomeScreen(repository, english)
+                        selectedTab == 3 -> TimerScreen(english)
+                        selectedTab == 0 -> FeatureScreen(
+                            title = if (english) "Worship" else "عبادة",
+                            subtitle = if (english) "Build a steady connection with your worship." else "مساحة تجمع عبادتك وتساعدك تحافظ على وردك.",
+                            items = if (english) listOf("Prayer log", "Qibla direction", "Quran reading", "Daily adhkar", "Tasbih") else listOf("سجل الصلاة", "اتجاه القبلة", "قراءة القرآن", "الأذكار اليومية", "التسبيح"),
+                            note = if (english) "Prayer times and Qibla need location permission and a verified calculation source. These tools will be connected in the next implementation stage." else "مواقيت الصلاة والقبلة تحتاج إذن الموقع ومصدر حساب موثوق. سيتم ربطها في مرحلة استكمال هذا القسم."
+                        )
+                        selectedTab == 1 -> FeatureScreen(
+                            title = if (english) "Growth & Fitness" else "تطوير ولياقة",
+                            subtitle = if (english) "Small consistent steps make a difference." else "خطوات صغيرة مستمرة تصنع فرقًا كبيرًا.",
+                            items = if (english) listOf("Habits", "Mood & energy journal", "Hydration", "Personal expenses", "Workout planner", "Learning notes") else listOf("العادات", "متابعة المزاج والطاقة", "شرب المياه", "المصروفات الشخصية", "خطة التمرين", "ملاحظات التعلم"),
+                            note = if (english) "These trackers are organizational tools, not medical advice." else "أدوات المتابعة هنا للتنظيم الشخصي وليست تشخيصًا أو نصيحة طبية."
+                        )
+                        else -> FeatureScreen(
+                            title = if (english) "Self-check quizzes" else "اختبارات وتقييم ذاتي",
+                            subtitle = if (english) "Reflect on your habits and priorities." else "أسئلة تساعدك تراجع عاداتك وأولوياتك.",
+                            items = if (english) listOf("Discipline check-in", "Priorities check-in", "Lifestyle reflection") else listOf("تقييم الانضباط", "مراجعة الأولويات", "تأمل نمط الحياة"),
+                            note = if (english) "Results are reflective prompts, not psychological diagnoses or validated personality tests." else "النتائج للتأمل وتطوير الذات، وليست تشخيصًا نفسيًا أو اختبار شخصية معتمدًا."
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun scopeAction(repository: RoutineRepository) {
+    // Intentionally no destructive action is performed from a settings toggle.
+}
+
+@Composable
+private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
+    val tasks by produceState(initialValue = emptyList<RoutineTask>(), repository) {
+        repository.tasks.collect { value = it }
+    }
+    val scope = rememberCoroutineScope()
+    var addDialog by remember { mutableStateOf(false) }
+    val date = remember {
+        SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(Date())
+    }
+    val completed = tasks.count { it.completed }
+    val open = tasks.count { !it.completed }
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (english) "Welcome back" else "أهلاً بيك 👋", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(if (english) "Make today count, one step at a time." else "خلي يومك له هدف، وابدأ بخطوة واحدة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (english) SimpleDateFormat("EEEE, d MMMM", Locale.ENGLISH).format(Date()) else date, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    SummaryCard(if (english) "To do" else "متبقي", open.toString(), Modifier.weight(1f))
+                    SummaryCard(if (english) "Completed" else "مكتمل", completed.toString(), Modifier.weight(1f))
+                    SummaryCard(if (english) "Total" else "الإجمالي", tasks.size.toString(), Modifier.weight(1f))
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (english) "Today's routine" else "روتينك اليوم", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    FilledTonalButton(onClick = { addDialog = true }) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(5.dp))
+                        Text(if (english) "Add task" else "أضف مهمة")
+                    }
+                }
+            }
+            if (tasks.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(26.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("✦", fontSize = 34.sp, color = MaterialTheme.colorScheme.primary)
+                            Text(if (english) "Your routine starts here" else "لسه مفيش مهام مضافة", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            Text(if (english) "Add only the tasks you choose. Nothing is added automatically." else "ضيف المهام اللي أنت عايزها بنفسك. مش هنضيف أي مهام تلقائيًا.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(onClick = { addDialog = true }) { Text(if (english) "Create first task" else "أضف أول مهمة") }
+                        }
+                    }
+                }
+            } else {
+                items(tasks, key = { it.id }) { task ->
+                    TaskCard(
+                        task = task,
+                        english = english,
+                        onToggle = { scope.launch { repository.toggle(task) } },
+                        onDelete = { scope.launch { repository.delete(task) } }
+                    )
+                }
+            }
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (english) "Your coach" else "كوتش روتينك", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text(if (english) "Your assistant will help organize tasks from natural language. The command assistant is being built next." else "المساعد هيساعدك تضيف وتعدّل وتؤجل مهامك بالكلام الطبيعي. جاري استكمال أوامر المساعد.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+
+    if (addDialog) {
+        AddTaskDialog(
+            english = english,
+            onDismiss = { addDialog = false },
+            onSave = { title, details, category, priority ->
+                scope.launch { repository.add(title, details, category, priority) }
+                addDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun SummaryCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 15.dp, horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun TaskCard(task: RoutineTask, english: Boolean, onToggle: () -> Unit, onDelete: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = task.completed, onCheckedChange = { onToggle() })
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(task.title, fontWeight = FontWeight.SemiBold, color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                if (task.details.isNotBlank()) Text(task.details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(task.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.DeleteOutline, contentDescription = if (english) "Delete task" else "حذف المهمة", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
 @Composable
-private fun RoutinakApp() {
-    var selectedTab by remember { mutableIntStateOf(2) }
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                Text(
-                    text = "روتينك",
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "مساحتك لتنظيم يومك وتطوير نفسك",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "أهلاً بيك",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "ابدأ بإضافة أول مهمة لروتينك. مش هنضيف أي مهام من غير اختيارك.",
-                            style = MaterialTheme.typography.bodyLarge
-                        )
+private fun AddTaskDialog(
+    english: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, Int) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("عام") }
+    var priority by remember { mutableIntStateOf(2) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (english) "New task" else "مهمة جديدة", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(if (english) "Task name" else "اسم المهمة") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text(if (english) "Notes (optional)" else "تفاصيل (اختياري)") }, minLines = 2)
+                Text(if (english) "Category" else "التصنيف", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("عام", "دراسة", "عبادة", "صحة").forEach { item ->
+                        FilterChoice(item, category == item) { category = item }
                     }
                 }
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("روتينك اليوم", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "لسه مفيش مهام مضافة",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                Text(if (english) "Priority" else "الأولوية", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("منخفضة", "متوسطة", "عالية").forEachIndexed { index, item ->
+                        FilterChoice(item, priority == index) { priority = index }
                     }
                 }
             }
+        },
+        confirmButton = { Button(onClick = { onSave(title, details, category, priority) }, enabled = title.isNotBlank()) { Text(if (english) "Save" else "حفظ") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (english) "Cancel" else "إلغاء") } }
+    )
+}
 
-            NavigationBar {
-                mainTabs.forEachIndexed { index, tab ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(tab.symbol, fontSize = 18.sp)
-                                Spacer(Modifier.width(4.dp))
-                            }
-                        },
-                        label = { Text(tab.title, maxLines = 1) }
-                    )
+@Composable
+private fun FilterChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    if (selected) FilledTonalButton(onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(label, fontSize = 11.sp) }
+    else OutlinedButton(onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(label, fontSize = 11.sp) }
+}
+
+@Composable
+private fun FeatureScreen(title: String, subtitle: String, items: List<String>, note: String) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        }
+        items(items) { item ->
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
+                        Text("✦", color = MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(item, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        item {
+            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun TimerScreen(english: Boolean) {
+    var minutes by remember { mutableIntStateOf(25) }
+    var secondsLeft by remember { mutableIntStateOf(25 * 60) }
+    var running by remember { mutableStateOf(false) }
+    LaunchedEffect(running, secondsLeft) {
+        if (running && secondsLeft > 0) {
+            delay(1000)
+            secondsLeft -= 1
+        } else if (secondsLeft == 0) {
+            running = false
+        }
+    }
+    val time = "%02d:%02d".format(secondsLeft / 60, secondsLeft % 60)
+    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text(if (english) "Focus timer" else "مؤقت التركيز", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(26.dp))
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(240.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(time, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(15, 25, 45).forEach { value ->
+                FilterChoice("${value}m", minutes == value) {
+                    minutes = value
+                    secondsLeft = value * 60
+                    running = false
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = { running = !running }, enabled = secondsLeft > 0) { Text(if (running) if (english) "Pause" else "إيقاف مؤقت" else if (english) "Start" else "ابدأ") }
+            OutlinedButton(onClick = { running = false; secondsLeft = minutes * 60 }) { Text(if (english) "Reset" else "إعادة") }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(if (english) "Keep this screen open while testing. Background timer notifications will be added with the timer service." else "للتجربة الحالية اترك الشاشة مفتوحة. سيتم ربط إشعار المؤقت المستمر وخدمة الخلفية في المرحلة التالية.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    darkMode: Boolean,
+    onDarkMode: (Boolean) -> Unit,
+    english: Boolean,
+    onLanguage: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onClearData: () -> Unit
+) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (english) "Settings" else "الإعدادات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                TextButton(onClick = onBack) { Text(if (english) "Back" else "رجوع") }
+            }
+        }
+        item {
+            SettingRow(if (english) "Dark appearance" else "الوضع الداكن", if (english) "Switch between light and dark" else "التبديل بين المظهر الفاتح والداكن", darkMode, onDarkMode)
+        }
+        item {
+            SettingRow(if (english) "English language" else "اللغة الإنجليزية", if (english) "Switch app labels to English" else "تغيير لغة الواجهة إلى الإنجليزية", english, onLanguage)
+        }
+        item {
+            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (english) "Privacy & data" else "الخصوصية والبيانات", fontWeight = FontWeight.Bold)
+                    Text(if (english) "Your tasks are stored locally on this device." else "مهامك محفوظة محليًا على هذا الجهاز باستخدام قاعدة بيانات داخلية.")
+                    Text(if (english) "Export, backup, app lock and data deletion controls are planned for the next settings stage." else "التصدير والنسخ الاحتياطي وقفل التطبيق وإدارة حذف البيانات سيتم استكمالها في مرحلة الإعدادات التالية.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Routinak", fontWeight = FontWeight.Bold)
+                    Text("Version 0.2.0", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (english) "Plan Smart. Stay Focused. Achieve More." else "خطّط بذكاء، ركّز، وحقق اللي بتسعى له.", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = checked, onCheckedChange = onChecked)
         }
     }
 }

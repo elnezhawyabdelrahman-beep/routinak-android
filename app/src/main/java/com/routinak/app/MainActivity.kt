@@ -281,7 +281,7 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
                             Text("✦", fontSize = 34.sp, color = MaterialTheme.colorScheme.primary)
                             Text(if (english) "Your routine starts here" else "لسه مفيش مهام مضافة", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                             Text(if (english) "Add only the tasks you choose. Nothing is added automatically." else "ضيف المهام اللي أنت عايزها بنفسك. مش هنضيف أي مهام تلقائيًا.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = { addDialog = true }) { Text(if (english) "Create first task" else "أضف أول مهمة") }
+                            Button(onClick = { addParentId = null; addDialog = true }) { Text(if (english) "Create first task" else "أضف أول مهمة") }
                         }
                     }
                 }

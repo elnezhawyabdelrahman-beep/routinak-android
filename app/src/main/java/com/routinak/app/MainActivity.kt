@@ -330,8 +330,15 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
             task = task,
             english = english,
             onDismiss = { editingTask = null },
-            onSave = { title, details, category, priority ->
-                scope.launch { repository.update(task.copy(title = title.trim(), details = details.trim(), category = category, priority = priority)) }
+            onSave = { title, details, category, priority, dueAt, repeatRule ->
+                scope.launch {
+                    repository.update(task.copy(title = title.trim(), details = details.trim(), category = category, priority = priority, dueAt = dueAt, repeatRule = repeatRule))
+                    com.routinak.app.notifications.ReminderScheduler.cancel(context, task.id.toString())
+                    if (dueAt != null) {
+                        val delayMinutes = ((dueAt - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)
+                        com.routinak.app.notifications.ReminderScheduler.schedule(context, task.id.toString(), title, "حان وقت مهمتك: $title", delayMinutes)
+                    }
+                }
                 editingTask = null
             }
         )
@@ -781,12 +788,22 @@ private fun EditTaskDialog(
     task: RoutineTask,
     english: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Int) -> Unit
+    onSave: (String, String, String, Int, Long?, String) -> Unit
 ) {
     var title by remember(task.id) { mutableStateOf(task.title) }
     var details by remember(task.id) { mutableStateOf(task.details) }
     var category by remember(task.id) { mutableStateOf(task.category) }
     var priority by remember(task.id) { mutableIntStateOf(task.priority.coerceIn(0, 2)) }
+    var dateText by remember(task.id) { mutableStateOf(task.dueAt?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) } ?: "") }
+    var timeText by remember(task.id) { mutableStateOf(task.dueAt?.let { SimpleDateFormat("HH:mm", Locale.US).format(Date(it)) } ?: "09:00") }
+    var repeatRule by remember(task.id) { mutableStateOf(task.repeatRule) }
+    val dueAt = remember(dateText, timeText) {
+        runCatching {
+            if (dateText.isBlank()) null
+            else LocalDate.parse(dateText.trim()).atTime(LocalTime.parse(timeText.trim()))
+                .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        }.getOrNull()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (english) "Edit task" else "تعديل المهمة", fontWeight = FontWeight.Bold) },
@@ -802,9 +819,18 @@ private fun EditTaskDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("منخفضة", "متوسطة", "عالية").forEachIndexed { index, item -> FilterChoice(item, priority == index) { priority = index } }
                 }
+                Text(if (english) "Date (optional, YYYY-MM-DD)" else "موعد المهمة (اختياري: سنة-شهر-يوم)", fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(value = dateText, onValueChange = { dateText = it }, label = { Text("2026-12-31") }, singleLine = true)
+                OutlinedTextField(value = timeText, onValueChange = { timeText = it }, label = { Text(if (english) "Time (HH:MM)" else "الوقت (ساعة:دقيقة)") }, singleLine = true)
+                Text(if (english) "Repeat" else "التكرار", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("none" to if (english) "Never" else "بدون", "daily" to if (english) "Daily" else "يومي", "weekly" to if (english) "Weekly" else "أسبوعي").forEach { (key, label) ->
+                        FilterChoice(label, repeatRule == key) { repeatRule = key }
+                    }
+                }
             }
         },
-        confirmButton = { Button(onClick = { onSave(title, details, category, priority) }, enabled = title.isNotBlank()) { Text(if (english) "Save changes" else "حفظ التعديلات") } },
+        confirmButton = { Button(onClick = { onSave(title, details, category, priority, dueAt, repeatRule) }, enabled = title.isNotBlank() && (dateText.isBlank() || dueAt != null)) { Text(if (english) "Save changes" else "حفظ التعديلات") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(if (english) "Cancel" else "إلغاء") } }
     )
 }

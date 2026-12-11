@@ -2,9 +2,14 @@ package com.routinak.app
 
 import android.app.Application
 import com.routinak.app.data.RoutinakDatabase
-import com.routinak.app.data.RoutineRepository\nimport com.routinak.app.notifications.createReminderChannel
+import com.routinak.app.data.RoutineRepository
+import com.routinak.app.notifications.createReminderChannel
 
-class RoutinakApplication : Application() {\n    override fun onCreate() {\n        super.onCreate()\n        createReminderChannel(this)\n    }
+class RoutinakApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        createReminderChannel(this)
+    }
     val routineRepository: RoutineRepository by lazy {
         RoutineRepository(RoutinakDatabase.get(this).routineTaskDao())
     }

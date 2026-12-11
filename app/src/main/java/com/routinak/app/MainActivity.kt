@@ -66,6 +66,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.routinak.app.data.RoutineRepository
 import com.routinak.app.data.RoutineTask
+import com.routinak.app.assistant.LocalCommand
+import com.routinak.app.assistant.LocalCommandParser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -190,6 +192,7 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
     }
     val scope = rememberCoroutineScope()
     var addDialog by remember { mutableStateOf(false) }
+    var coachDialog by remember { mutableStateOf(false) }
     val date = remember {
         SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(Date())
     }
@@ -268,12 +271,35 @@ private fun HomeScreen(repository: RoutineRepository, english: Boolean) {
                 ) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(if (english) "Your coach" else "كوتش روتينك", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        Text(if (english) "Your assistant will help organize tasks from natural language. The command assistant is being built next." else "المساعد هيساعدك تضيف وتعدّل وتؤجل مهامك بالكلام الطبيعي. جاري استكمال أوامر المساعد.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (english) "Add, complete, postpone or remove tasks using everyday phrases." else "اكتب للمساعد كلام عادي: ضيف مهمة، خلصت مهمة، أو أجلها لبكرة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button(onClick = { coachDialog = true }) { Text(if (english) "Open coach" else "افتح المساعد") }
                     }
                 }
             }
             item { Spacer(Modifier.height(12.dp)) }
         }
+    }
+
+    if (coachDialog) {
+        CoachDialog(
+            english = english,
+            tasks = tasks,
+            onDismiss = { coachDialog = false },
+            onExecute = { command ->
+                scope.launch {
+                    when (command) {
+                        is LocalCommand.Add -> repository.add(command.title)
+                        is LocalCommand.Delete -> tasks.firstOrNull { it.title.contains(command.title, ignoreCase = true) }?.let { repository.delete(it) }
+                        is LocalCommand.Complete -> tasks.firstOrNull { it.title.contains(command.title, ignoreCase = true) && !it.completed }?.let { repository.toggle(it) }
+                        is LocalCommand.PostponeToTomorrow -> tasks.firstOrNull { it.title.contains(command.title, ignoreCase = true) }?.let {
+                            repository.update(it.copy(dueAt = (it.dueAt ?: System.currentTimeMillis()) + 86_400_000L))
+                        }
+                        LocalCommand.Unknown -> Unit
+                    }
+                }
+                coachDialog = false
+            }
+        )
     }
 
     if (addDialog) {
@@ -488,4 +514,66 @@ private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChec
             Switch(checked = checked, onCheckedChange = onChecked)
         }
     }
+}
+
+@Composable
+private fun CoachDialog(
+    english: Boolean,
+    tasks: List<RoutineTask>,
+    onDismiss: () -> Unit,
+    onExecute: (LocalCommand) -> Unit
+) {
+    var commandText by remember { mutableStateOf("") }
+    val command = remember(commandText) { LocalCommandParser.parse(commandText) }
+    val target = when (command) {
+        is LocalCommand.Delete -> tasks.firstOrNull { it.title.contains(command.title, ignoreCase = true) }
+        is LocalCommand.Complete -> tasks.firstOrNull { it.title.contains(command.title, ignoreCase = true) && !it.completed }
+        is LocalCommand.PostponeToTomorrow -> tasks.firstOrNull { it.title.contains(command.title, ignoreCase = true) }
+        else -> null
+    }
+    val supported = command !is LocalCommand.Unknown
+    val confirmationText = when (command) {
+        is LocalCommand.Add -> if (english) "Add task: ${command.title}" else "إضافة مهمة: ${command.title}"
+        is LocalCommand.Delete -> if (english) "Delete task: ${command.title}" else "حذف المهمة: ${command.title}"
+        is LocalCommand.Complete -> if (english) "Mark as completed: ${command.title}" else "تحديد كمكتملة: ${command.title}"
+        is LocalCommand.PostponeToTomorrow -> if (english) "Move to tomorrow: ${command.title}" else "تأجيل لبكرة: ${command.title}"
+        LocalCommand.Unknown -> if (english) "I couldn't understand this command yet." else "مش قادر أفهم الأمر ده حاليًا. جرّب صيغة أبسط."
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (english) "Routinak coach" else "مساعد روتينك", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (english) "Try: add a task, complete a task, delete a task, or postpone a task until tomorrow." else "جرّب: ضيف مهمة مذاكرة، خلصت مهمة المذاكرة، احذف مهمة المذاكرة، أو أجل مهمة المذاكرة لبكرة.")
+                OutlinedTextField(
+                    value = commandText,
+                    onValueChange = { commandText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (english) "Write your command" else "اكتب أمرك هنا") },
+                    minLines = 2
+                )
+                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(if (english) "Action preview" else "المساعد فهم إيه؟", fontWeight = FontWeight.Bold)
+                        Text(confirmationText)
+                        if (command is LocalCommand.Delete && target == null || command is LocalCommand.Complete && target == null || command is LocalCommand.PostponeToTomorrow && target == null) {
+                            Text(if (english) "No matching task was found." else "مش لاقي مهمة بالاسم ده في قائمتك.", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onExecute(command) },
+                enabled = supported && (command is LocalCommand.Add || target != null)
+            ) {
+                Text(when (command) {
+                    is LocalCommand.Delete -> if (english) "Confirm delete" else "تأكيد الحذف"
+                    else -> if (english) "Confirm" else "تأكيد التنفيذ"
+                })
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (english) "Cancel" else "إلغاء") } }
+    )
 }

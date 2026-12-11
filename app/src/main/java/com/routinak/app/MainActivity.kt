@@ -872,6 +872,7 @@ private fun EditTaskDialog(
 
 @Composable
 private fun WorshipScreen(repository: RoutineRepository, english: Boolean) {
+    var tasbihCount by remember { mutableIntStateOf(0) }
     val dateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val prayers = if (english) listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha") else listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء")
     val entries by produceState(initialValue = emptyList<PrayerLog>(), repository, dateKey) {
@@ -886,6 +887,19 @@ private fun WorshipScreen(repository: RoutineRepository, english: Boolean) {
                     Text(if (english) "Worship" else "عبادة", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(if (english) "Daily prayer check-in" else "متابعة الصلوات اليومية", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(if (english) "$completed of 5 prayers recorded" else "سجلت $completed من 5 صلوات", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (english) "Tasbih counter" else "عداد التسبيح", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(if (english) "Subhan Allah" else "سبحان الله", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$tasbihCount / 33", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = { tasbihCount = if (tasbihCount >= 33) 0 else tasbihCount + 1 }) { Text(if (english) "Count" else "تسبيح") }
+                        OutlinedButton(onClick = { tasbihCount = 0 }) { Text(if (english) "Reset" else "تصفير") }
+                    }
                 }
             }
         }

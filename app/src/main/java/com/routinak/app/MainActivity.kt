@@ -404,6 +404,14 @@ private fun TaskCard(task: RoutineTask, english: Boolean, onToggle: () -> Unit, 
                 Text(task.title, fontWeight = FontWeight.SemiBold, color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                 if (task.details.isNotBlank()) Text(task.details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(task.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                task.dueAt?.let { due ->
+                    val repeatLabel = when (task.repeatRule) {
+                        "daily" -> if (english) " · Daily" else " · يومي"
+                        "weekly" -> if (english) " · Weekly" else " · أسبوعي"
+                        else -> ""
+                    }
+                    Text(SimpleDateFormat("dd/MM  HH:mm", Locale.getDefault()).format(Date(due)) + repeatLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                }
             }
             IconButton(onClick = onAddSubtask) { Icon(Icons.Default.Add, contentDescription = if (english) "Add subtask" else "إضافة مهمة فرعية", tint = MaterialTheme.colorScheme.primary) }
             IconButton(onClick = onEdit) {

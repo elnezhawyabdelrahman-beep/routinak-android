@@ -114,42 +114,112 @@ class MainActivity : ComponentActivity() {
 
 @Composable private fun Home(tasks: List<Task>, toggle: (Task) -> Unit, delete: (Task) -> Unit,
                              add: () -> Unit, coach: () -> Unit, modifier: Modifier) {
-    val done = tasks.count { it.done }; val percent = if (tasks.isEmpty()) 0 else done * 100 / tasks.size
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        item { Text("أهلاً بيك 👋", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("خلي يومك أوضح… خطوة بخطوة", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        item { Panel {
-            Text("إنجازك اليوم", fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-                Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(progress = percent / 100f, strokeWidth = 7.dp, modifier = Modifier.fillMaxSize())
-                    Text("$percent%", fontWeight = FontWeight.Bold)
-                }
-                Column { Text(done.toString() + " من " + tasks.size + " مهام مكتملة")
-                    Text(if (tasks.isEmpty()) "ابدأ بإضافة أول مهمة" else "أحسنت، استمر!", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    val today = java.time.LocalDate.now()
+    val done = tasks.count { it.done }
+    val percent = if (tasks.isEmpty()) 0 else done * 100 / tasks.size
+    val ink = androidx.compose.ui.graphics.Color(0xFF17251F)
+    val muted = androidx.compose.ui.graphics.Color(0xFF738078)
+    val accent = androidx.compose.ui.graphics.Color(0xFF2D6B53)
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(when (java.time.LocalTime.now().hour) { in 5..11 -> "صباح الخير"; in 12..16 -> "يومك جميل"; in 17..21 -> "مساء الخير"; else -> "أهلًا بيك" },
+                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+                Text("ابدأ بخطوة صغيرة… وخلّي يومك له معنى", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        } }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(add, Modifier.weight(1f)) { Text("＋ إضافة مهمة") }
-            Button(coach, Modifier.weight(1f)) { Text("✧ كوتش") }
-        } }
-        item { Text("روتينك اليوم", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-        if (tasks.isEmpty()) item { Panel {
-            Text("لسه مفيش مهام", fontWeight = FontWeight.Bold)
-            Text("المهام هنا بتظهر لما تضيفها بنفسك. لن نضيف مهام تلقائيًا.")
-            Button(add) { Text("أضف أول مهمة") }
-        } } else items(tasks, key = { it.id }) { task -> Panel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(task.done, { toggle(task) })
-                Column(Modifier.weight(1f)) {
-                    Text(task.title, fontWeight = FontWeight.SemiBold)
-                    if (task.note.isNotBlank()) Text(task.note, style = MaterialTheme.typography.bodySmall)
-                    Text(listOf(task.category, task.priority, task.deadline).filter { it.isNotBlank() }.joinToString(" • "),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+        }
+        item {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFE8F0EA))) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("ملخص يومك", color = ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text(if (tasks.isEmpty()) "يوم جديد، فرصة جديدة" else "أنت بتتقدم، كمّل بنفس الهدوء", color = muted, fontSize = 12.sp)
+                        }
+                        Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxSize(), strokeWidth = 8.dp, color = accent, trackColor = androidx.compose.ui.graphics.Color(0xFFD1DED4))
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("$percent%", color = ink, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
+                                Text("إنجاز", color = muted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .78f)) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) { Text("$done", color = ink, fontWeight = FontWeight.Bold, fontSize = 20.sp); Text("مكتملة", color = muted, fontSize = 11.sp) }
+                        }
+                        Surface(Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .78f)) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) { Text("\${tasks.size - done}", color = ink, fontWeight = FontWeight.Bold, fontSize = 20.sp); Text("متبقية", color = muted, fontSize = 11.sp) }
+                        }
+                    }
                 }
-                TextButton(onClick = { delete(task) }) { Text("حذف") }
             }
-        } }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("هذا الأسبوع", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                    Text(today.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale("ar"))), color = muted, fontSize = 12.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val dayNames = listOf("إث", "ث", "أر", "خ", "ج", "س", "أح")
+                    val monday = today.with(java.time.DayOfWeek.MONDAY)
+                    (0..6).forEach { offset ->
+                        val date = monday.plusDays(offset.toLong()); val selected = date == today
+                        Surface(Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = if (selected) accent else MaterialTheme.colorScheme.surface,
+                            border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                            Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(dayNames[offset], color = if (selected) androidx.compose.ui.graphics.Color.White else muted, fontSize = 10.sp)
+                                Text(date.dayOfMonth.toString(), color = if (selected) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                                Box(Modifier.size(4.dp)) { if (selected) Surface(Modifier.size(4.dp), shape = CircleShape, color = androidx.compose.ui.graphics.Color.White) {} }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item { Row(verticalAlignment = Alignment.CenterVertically) { Text("روتين اليوم", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f)); Text("\${tasks.size} مهام", color = muted, fontSize = 12.sp) } }
+        if (tasks.isEmpty()) {
+            item {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Surface(Modifier.size(54.dp), shape = CircleShape, color = androidx.compose.ui.graphics.Color(0xFFE8F0EA)) { Box(contentAlignment = Alignment.Center) { Text("✦", color = accent, fontSize = 24.sp) } }
+                        Text("لسه يومك فاضي", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("أضف أول مهمة ورتّب يومك بطريقتك. مش هنضيف أي مهام من غير اختيارك.", color = muted, fontSize = 12.sp)
+                        Button(onClick = add, shape = RoundedCornerShape(14.dp)) { Text("＋ أضف أول مهمة") }
+                    }
+                }
+            }
+        } else {
+            items(tasks, key = { it.id }) { task ->
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = task.done, onCheckedChange = { toggle(task) })
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(task.title, fontWeight = FontWeight.SemiBold, color = if (task.done) muted else MaterialTheme.colorScheme.onSurface)
+                            val details = listOf(task.category, task.priority, task.deadline).filter { it.isNotBlank() }.joinToString("  •  ")
+                            if (details.isNotBlank()) Text(details, color = muted, fontSize = 11.sp)
+                            if (task.note.isNotBlank()) Text(task.note, color = muted, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = { delete(task) }) { Text("حذف", color = muted) }
+                    }
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth().clickable(onClick = coach), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF1D3329))) {
+                Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(Modifier.size(42.dp), shape = CircleShape, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .12f)) { Box(contentAlignment = Alignment.Center) { Text("✧", color = androidx.compose.ui.graphics.Color(0xFFD8E8DC), fontSize = 23.sp) } }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("محتاج ترتّب أفكارك؟", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
+                        Text("كوتش يساعدك تخطط وتضيف مهامك", color = androidx.compose.ui.graphics.Color(0xFFB9C9BF), fontSize = 11.sp)
+                    }
+                    Text("←", color = androidx.compose.ui.graphics.Color.White, fontSize = 20.sp)
+                }
+            }
+        }
     }
 }
 
